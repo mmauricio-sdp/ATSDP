@@ -1,0 +1,11 @@
+{
+  "name": "DocuLink ATS",
+  "short_name": "DocuLink ATS",
+  "description": "Portal interno de Sol del Pacífico para consultar y subir documentos por sede y periodo.",
+  "lang": "es",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#dc2626",
+  "icons": [{ "src": "/favicon.svg?v=2", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

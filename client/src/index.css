@@ -1,0 +1,113 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Paleta: "brand" = océano Pacífico (primary), "slate" = grises, "sun" = sol. El rojo del logo va solo en acentos puntuales. Valores en RGB (sin comas). */
+:root {
+  --brand-50: 236 247 251;
+  --brand-100: 208 238 246;
+  --brand-200: 163 220 236;
+  --brand-300: 108 195 222;
+  --brand-400: 54 165 200;
+  --brand-500: 26 137 176;
+  --brand-600: 20 109 146;
+  --brand-700: 20 88 119;
+  --brand-800: 22 73 98;
+  --brand-900: 21 61 82;
+  --brand-950: 11 39 54;
+
+  --slate-50: 248 250 252;
+  --slate-100: 241 245 249;
+  --slate-200: 226 232 240;
+  --slate-300: 203 213 225;
+  --slate-400: 148 163 184;
+  --slate-500: 100 116 139;
+  --slate-600: 71 85 105;
+  --slate-700: 51 65 85;
+  --slate-800: 30 41 59;
+  --slate-900: 15 23 42;
+  --slate-950: 2 6 23;
+
+  --sun-50: 255 248 235;
+  --sun-100: 254 236 203;
+  --sun-200: 252 217 154;
+  --sun-300: 249 192 99;
+  --sun-400: 245 170 61;
+  --sun-500: 242 148 28;
+  --sun-600: 217 118 14;
+  --sun-700: 179 89 14;
+  --sun-800: 147 71 17;
+  --sun-900: 122 60 18;
+  --sun-950: 70 30 6;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-slate-100 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-100;
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--brand-500));
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .acrylic {
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+  }
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.45);
+    border-radius: 9999px;
+  }
+}
+
+/* Único momento animado de la app: el sol sube y el camión llega al abrir el login. */
+@keyframes sunrise {
+  from {
+    transform: translateY(90px);
+    opacity: 0.2;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.sunrise {
+  animation: sunrise 1.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes truck-drive {
+  from {
+    transform: translateX(-140px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.truck-drive {
+  animation: truck-drive 1.6s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

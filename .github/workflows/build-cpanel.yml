@@ -1,0 +1,42 @@
+name: Build para cPanel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # solo para compilar el frontend; el servidor corre en Node 20 del hosting
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - run: npm ci --prefix client
+      - run: npm run build --prefix client
+      - run: node scripts/package-cpanel.js
+
+      # Descarga el resultado desde la pestaña "Actions" > ejecución > Artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpanel-deploy
+          path: cpanel-deploy/
+          retention-days: 7
+
+      # Despliegue automático por FTP (opcional). Para activarlo:
+      # 1) Crea en GitHub (Settings > Secrets and variables > Actions) FTP_SERVER, FTP_USER y FTP_PASSWORD.
+      # 2) Verifica con el hosting que permita FTP desde servicios externos.
+      # 3) Descomenta el bloque y ajusta server-dir a la carpeta de tu app.
+      # - name: Subir por FTP
+      #   uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+      #   with:
+      #     server: ${{ secrets.FTP_SERVER }}
+      #     username: ${{ secrets.FTP_USER }}
+      #     password: ${{ secrets.FTP_PASSWORD }}
+      #     local-dir: ./cpanel-deploy/
+      #     server-dir: /ruta/de/tu/app/
