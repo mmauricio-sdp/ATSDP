@@ -202,13 +202,13 @@ export default function ResultadosPage() {
                   {resumen.conteos.REVISAR_MANUAL > 0 && ` · ${resumen.conteos.REVISAR_MANUAL} por revisar`}
                 </p>
               </Kpi>
-              <Kpi titulo="Brechas frecuentes" Icon={TriangleAlert} fondo="border-sun-200 bg-gradient-to-br from-sun-50 to-white dark:border-sun-800/50 dark:from-sun-950/40 dark:to-slate-900" tono="bg-sun-400 text-sun-950 dark:bg-sun-400/90">
+              <Kpi titulo="Brechas frecuentes" Icon={TriangleAlert} fondo="border-sun-200/60 bg-gradient-to-br from-sun-50/50 to-white dark:border-sun-800/40 dark:from-sun-950/25 dark:to-slate-900" tono="bg-sun-100 text-sun-700 shadow-none ring-1 ring-sun-200/70 dark:bg-sun-500/15 dark:text-sun-300 dark:ring-sun-400/25">
                 {resumen.brechas_frecuentes.length === 0 ? (
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Sin brechas comunes</p>
                 ) : (
                   <>
-                    <h3 className="mt-1 text-base leading-snug font-bold text-slate-900 dark:text-white">{resumen.brechas_frecuentes.map((b) => b.nombre).join(' · ')}</h3>
-                    <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+                    <h3 className="mt-1 text-base leading-snug font-semibold text-slate-800 dark:text-slate-100">{resumen.brechas_frecuentes.map((b) => b.nombre).join(' · ')}</h3>
+                    <p className="mt-2 text-xs font-medium text-sun-700 dark:text-sun-300">
                       {resumen.brechas_frecuentes[0]!.porcentaje}% no acredita «{resumen.brechas_frecuentes[0]!.nombre}»
                     </p>
                   </>

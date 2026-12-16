@@ -1,19 +1,28 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Copy, Mail } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CircleDashed, Copy, HelpCircle, Mail, XCircle, type LucideIcon } from 'lucide-react'
 import { api } from '../../lib/api'
 import { CATEGORIAS, ESTADO_REQ, RECOMENDACION } from '../../lib/recomendacion'
-import type { AnalisisCv, Postulante, Requisitos } from '../../lib/types'
+import type { AnalisisCv, EstadoRequisito, Postulante, Requisitos } from '../../lib/types'
 import { Modal, Notice, Spinner, btnGhost, btnPrimary } from '../ui'
 
 function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="mb-1.5 text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">{titulo}</h3>
+      <h3 className="mb-2 text-xs font-bold tracking-wider text-slate-600 uppercase dark:text-slate-300">{titulo}</h3>
       {children}
     </section>
   )
 }
+
+const ICONO_REQ: Record<EstadoRequisito, { icono: LucideIcon; pill: string }> = {
+  cumple: { icono: CheckCircle2, pill: 'bg-emerald-50 ring-emerald-600/20 dark:bg-emerald-500/10 dark:ring-emerald-400/25' },
+  parcial: { icono: CircleDashed, pill: 'bg-sun-50 ring-sun-600/20 dark:bg-sun-500/10 dark:ring-sun-400/25' },
+  no_cumple: { icono: XCircle, pill: 'bg-rose-50 ring-rose-600/20 dark:bg-rose-500/10 dark:ring-rose-400/25' },
+  sin_evidencia: { icono: HelpCircle, pill: 'bg-slate-100 ring-slate-500/20 dark:bg-slate-800 dark:ring-slate-400/25' },
+}
+
+const RESUMEN_LARGO = 240
 
 const Chips = ({ items, cls }: { items: string[]; cls: string }) =>
   items.length === 0 ? (
@@ -42,6 +51,7 @@ const Lista = ({ items }: { items: string[] }) =>
 export default function ResultadoModal({ cv, requisitos, tituloVacante, onClose }: { cv: Postulante; requisitos: Requisitos | null; tituloVacante: string; onClose: () => void }) {
   const q = useQuery({ queryKey: ['analisis', cv.id], queryFn: () => api.get<AnalisisCv>(`/postulantes/${cv.id}/analisis`) })
   const [copiado, setCopiado] = useState(false)
+  const [resumenAbierto, setResumenAbierto] = useState(false)
   const a = q.data?.analisis
   const r = a?.resultado
 
@@ -57,13 +67,18 @@ export default function ResultadoModal({ cv, requisitos, tituloVacante, onClose 
       {q.isError && <Notice kind="error">{q.error.message}</Notice>}
       {q.data && !a && <Notice kind="info">Este CV todavía no tiene análisis.</Notice>}
       {a && r && (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-4xl font-extrabold text-slate-900 dark:text-white">{a.puntaje ?? '—'}</span>
-            <span className={`rounded-md px-2.5 py-1 text-xs font-bold ${RECOMENDACION[a.recomendacion].cls}`}>{RECOMENDACION[a.recomendacion].label}</span>
-            <div className="min-w-0 flex-1 text-sm text-slate-600 dark:text-slate-300">
-              <p className="truncate font-semibold text-slate-900 dark:text-white">{r.candidato.nombre ?? 'Nombre no visible'}</p>
-              <p className="truncate">{[r.candidato.rol_actual, r.candidato.ubicacion, r.candidato.telefono, r.candidato.email].filter(Boolean).join(' · ') || 'Sin datos de contacto'}</p>
+        <div className="space-y-6">
+          <div className="flex items-start gap-4">
+            <div className="flex shrink-0 flex-col items-center gap-1.5">
+              <span className="text-4xl leading-none font-extrabold text-slate-900 dark:text-white">{a.puntaje ?? '—'}</span>
+              <span className={`rounded-md px-2.5 py-1 text-xs font-bold whitespace-nowrap ${RECOMENDACION[a.recomendacion].cls}`}>{RECOMENDACION[a.recomendacion].label}</span>
+            </div>
+            <div className="min-w-0 flex-1 border-l border-slate-200 pl-4 dark:border-slate-700">
+              <p className="text-base font-semibold text-slate-900 dark:text-white">{r.candidato.nombre ?? 'Nombre no visible'}</p>
+              {r.candidato.rol_actual && <p className="mt-0.5 line-clamp-2 text-sm text-slate-700 dark:text-slate-200">{r.candidato.rol_actual}</p>}
+              <p className="mt-1 text-xs break-words text-slate-600 dark:text-slate-300">
+                {[r.candidato.ubicacion, r.candidato.telefono, r.candidato.email].filter(Boolean).join(' · ') || (r.candidato.rol_actual ? '' : 'Sin datos de contacto')}
+              </p>
             </div>
           </div>
 
@@ -93,12 +108,26 @@ export default function ResultadoModal({ cv, requisitos, tituloVacante, onClose 
             </div>
           )}
 
-          {r.resumen && <p className="text-sm text-slate-700 dark:text-slate-200">{r.resumen}</p>}
+          {r.resumen && (
+            <Seccion titulo="Resumen">
+              <p className={`text-sm leading-relaxed text-slate-700 dark:text-slate-200 ${!resumenAbierto && r.resumen.length > RESUMEN_LARGO ? 'line-clamp-3' : ''}`}>{r.resumen}</p>
+              {r.resumen.length > RESUMEN_LARGO && (
+                <button
+                  type="button"
+                  aria-expanded={resumenAbierto}
+                  className="mt-1 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300"
+                  onClick={() => setResumenAbierto((v) => !v)}
+                >
+                  {resumenAbierto ? 'Ver menos' : 'Ver más'}
+                </button>
+              )}
+            </Seccion>
+          )}
 
           {!r.documento_ilegible && (
             <>
               <Seccion titulo="Desglose por categoría">
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                   {Object.entries(r.calculo.desglose).map(([k, v]) => (
                     <div key={k}>
                       <div className="flex justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -117,24 +146,27 @@ export default function ResultadoModal({ cv, requisitos, tituloVacante, onClose 
                 <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm dark:divide-slate-800 dark:border-slate-700">
                   {r.requisitos.map((x) => {
                     const def = requisitos?.requisitos.find((q) => q.id === x.id)
+                    const { icono: Icono, pill } = ICONO_REQ[x.estado]
                     return (
-                      <li key={x.id} className="px-3 py-2">
-                        <div className="flex items-center gap-2">
-                          <span className="min-w-0 flex-1 font-medium text-slate-800 dark:text-slate-100">
+                      <li key={x.id} className="space-y-1.5 px-4 py-3">
+                        <div className="flex items-start gap-3">
+                          <p className="min-w-0 flex-1 font-semibold text-slate-900 dark:text-white">
                             {def?.nombre ?? x.id}
-                            {def?.excluyente && <span className="ml-2 text-xs font-bold text-rose-700 dark:text-rose-300">Excluyente</span>}
+                            {def?.excluyente && <span className="ml-2 rounded bg-rose-100 px-1.5 py-0.5 align-middle text-[11px] font-bold text-rose-800 dark:bg-rose-500/15 dark:text-rose-300">Excluyente</span>}
+                          </p>
+                          <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ring-1 ring-inset ${pill} ${ESTADO_REQ[x.estado].cls}`}>
+                            <Icono className="h-3.5 w-3.5" aria-hidden="true" /> {ESTADO_REQ[x.estado].label}
                           </span>
-                          <span className={`shrink-0 text-xs font-bold ${ESTADO_REQ[x.estado].cls}`}>{ESTADO_REQ[x.estado].label}</span>
                         </div>
-                        {x.detalle && <p className="text-slate-600 dark:text-slate-300">{x.detalle}</p>}
-                        {x.evidencia && <p className="text-xs text-slate-500 italic dark:text-slate-400">“{x.evidencia}”</p>}
+                        {x.detalle && <p className="leading-relaxed text-slate-700 dark:text-slate-200">{x.detalle}</p>}
+                        {x.evidencia && <p className="border-l-2 border-slate-300 pl-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-600 dark:text-slate-300">“{x.evidencia}”</p>}
                       </li>
                     )
                   })}
                 </ul>
               </Seccion>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
                 <Seccion titulo="Licencias">
                   <Lista items={r.licencias.map((l) => `${l.categoria}${l.vigencia ? ` (vigencia: ${l.vigencia})` : ''}`)} />
                 </Seccion>
