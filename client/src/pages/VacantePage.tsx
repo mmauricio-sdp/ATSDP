@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   FileText,
   Lock,
+  Pencil,
   Play,
   RefreshCw,
   RotateCcw,
@@ -30,7 +31,7 @@ import { RECOMENDACION } from '../lib/recomendacion'
 import type { Postulante, VacanteDetalle } from '../lib/types'
 import RequisitosPanel from '../components/vacante/RequisitosPanel'
 import ResultadoModal from '../components/vacante/ResultadoModal'
-import { Modal, Notice, Spinner, btnGhost, btnOnDark, btnPrimary, btnSoft } from '../components/ui'
+import { Field, Modal, Notice, Spinner, inputCls, btnGhost, btnOnDark, btnPrimary, btnSoft } from '../components/ui'
 import Paginacion from '../components/Paginacion'
 import { ESTADO_VACANTE } from './ModulePage'
 
@@ -105,6 +106,47 @@ function PreviewModal({ cv, onClose }: { cv: Postulante; onClose: () => void }) 
   )
 }
 
+function EditarVacanteModal({ vacanteId, titulo, descripcion, onSaved, onClose }: { vacanteId: string; titulo: string; descripcion: string; onSaved: () => void; onClose: () => void }) {
+  const [t, setT] = useState(titulo)
+  const [d, setD] = useState(descripcion)
+  const guardar = useMutation({
+    mutationFn: () => api.patch(`/vacantes/${vacanteId}`, { titulo: t, descripcion: d }),
+    onSuccess: () => {
+      onSaved()
+      onClose()
+    },
+  })
+  const valido = t.trim() !== '' && d.trim() !== ''
+  const cambio = t.trim() !== titulo || d.trim() !== descripcion.trim()
+  return (
+    <Modal title="Editar vacante" onClose={onClose} wide>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (valido && cambio) guardar.mutate()
+        }}
+      >
+        <Field label="Nombre de la vacante" hint="También se actualiza el nombre de la carpeta en Drive.">
+          <input className={inputCls} value={t} maxLength={100} onChange={(e) => setT(e.target.value)} autoFocus />
+        </Field>
+        <Field label="Texto del anuncio" hint={`${d.length} / 20000 caracteres. Si cambias el anuncio, revisa los criterios de evaluación y reanaliza los CV si hace falta.`}>
+          <textarea className={`${inputCls} h-72 resize-y leading-relaxed`} value={d} maxLength={20000} onChange={(e) => setD(e.target.value)} />
+        </Field>
+        {guardar.isError && <Notice kind="error">{guardar.error.message}</Notice>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className={btnGhost} onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" className={btnPrimary} disabled={!valido || !cambio || guardar.isPending}>
+            {guardar.isPending ? 'Guardando…' : 'Guardar cambios'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 export default function VacantePage() {
   const { moduleId = '', vacanteId = '' } = useParams()
   const qc = useQueryClient()
@@ -120,6 +162,7 @@ export default function VacantePage() {
   const [dragging, setDragging] = useState(false)
   const [preview, setPreview] = useState<Postulante | null>(null)
   const [anuncioAbierto, setAnuncioAbierto] = useState(false)
+  const [editando, setEditando] = useState(false)
   const [filtroTexto, setFiltroTexto] = useState('')
   const [orden, setOrden] = useState<'subida' | 'puntaje'>('puntaje')
   const [pagina, setPagina] = useState(1)
@@ -290,6 +333,9 @@ El archivo irá a la papelera de Drive y se borrará su análisis.`)) return
 
             {canUpload && (
               <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className={btnOnDark} onClick={() => setEditando(true)}>
+                  <Pencil className="h-4 w-4" aria-hidden="true" /> Editar vacante
+                </button>
                 <button type="button" className={btnOnDark} onClick={() => sync.mutate()} disabled={sync.isPending}>
                   <RefreshCw className={`h-4 w-4 ${sync.isPending ? 'animate-spin' : ''}`} aria-hidden="true" />
                   {sync.isPending ? 'Sincronizando…' : 'Sincronizar Drive'}
@@ -330,28 +376,36 @@ El archivo irá a la papelera de Drive y se borrará su análisis.`)) return
 
         {/* Acordeón elegante para Texto del anuncio */}
         <div className="overflow-hidden rounded-2xl border border-l-4 border-slate-200/90 border-l-sky-400 bg-white shadow-2xs dark:border-slate-800 dark:border-l-sky-500 dark:bg-slate-900/90">
-          <button
-            type="button"
-            onClick={() => setAnuncioAbierto((o) => !o)}
-            aria-expanded={anuncioAbierto}
-            className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition hover:bg-slate-50/80 dark:hover:bg-slate-800/50"
-          >
-            <div className="min-w-0 flex-1">
-              <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
-                  <FileText className="h-4 w-4" aria-hidden="true" />
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => setAnuncioAbierto((o) => !o)}
+              aria-expanded={anuncioAbierto}
+              className="flex min-w-0 flex-1 items-center justify-between gap-4 px-5 py-3.5 text-left transition hover:bg-slate-50/80 dark:hover:bg-slate-800/50"
+            >
+              <div className="min-w-0 flex-1">
+                <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
+                    <FileText className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  Texto del anuncio
                 </span>
-                Texto del anuncio
-              </span>
-              {!anuncioAbierto && v.descripcion && (
-                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{v.descripcion}</p>
-              )}
-            </div>
-            <ChevronDown
-              className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${anuncioAbierto ? 'rotate-180' : ''}`}
-              aria-hidden="true"
-            />
-          </button>
+                {!anuncioAbierto && v.descripcion && (
+                  <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{v.descripcion}</p>
+                )}
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${anuncioAbierto ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+            {canUpload && (
+              <button type="button" className={`${btnGhost} mr-4 shrink-0`} onClick={() => setEditando(true)} title="Corregir nombre o texto del anuncio">
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Editar</span>
+              </button>
+            )}
+          </div>
           {anuncioAbierto && (
             <div className="border-t border-slate-100 px-5 py-4 text-sm leading-relaxed whitespace-pre-wrap text-slate-600 dark:border-slate-800 dark:text-slate-300">
               {v.descripcion}
@@ -719,6 +773,7 @@ El archivo irá a la papelera de Drive y se borrará su análisis.`)) return
           )}
         </section>
       </div>
+      {editando && <EditarVacanteModal vacanteId={vacanteId} titulo={v.titulo} descripcion={v.descripcion} onSaved={refresh} onClose={() => setEditando(false)} />}
       {preview && <PreviewModal cv={preview} onClose={() => setPreview(null)} />}
       {result && <ResultadoModal cv={result} requisitos={v.requisitos} tituloVacante={v.titulo} onClose={() => setResult(null)} />}
     </div>

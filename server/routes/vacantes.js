@@ -128,12 +128,63 @@ router.get('/vacantes/:id', h(async (req, res) => {
   });
 }));
 
+// Cambia el estado y/o corrige el título y el texto del anuncio (cualquier combinación).
 router.patch('/vacantes/:id', writeLimiter, h(async (req, res) => {
-  const { vac } = await resolveVacante(req, req.params.id, 'subir', 'modificar vacantes');
-  const estado = req.body && req.body.estado;
-  if (estado !== 'abierta' && estado !== 'cerrada') throw new DriveError(400, 'Estado no válido.');
-  await getPool().execute('UPDATE vacantes SET estado = ? WHERE id = ?', [estado, vac.id]);
-  res.json({ estado });
+  const { vac, mod } = await resolveVacante(req, req.params.id, 'subir', 'modificar vacantes');
+  const body = req.body || {};
+  const sets = [];
+  const params = [];
+  const out = {};
+
+  if (body.estado !== undefined) {
+    if (body.estado !== 'abierta' && body.estado !== 'cerrada') throw new DriveError(400, 'Estado no válido.');
+    sets.push('estado = ?');
+    params.push(body.estado);
+    out.estado = body.estado;
+  }
+
+  let titulo = vac.titulo;
+  if (body.titulo !== undefined) {
+    titulo = cleanTitle(body.titulo);
+    if (titulo !== vac.titulo) {
+      // La carpeta de Drive lleva el mes de creación como prefijo; se conserva y solo cambia el título.
+      const mes = new Date(vac.creado_en).toLocaleString('sv-SE', { timeZone: 'America/Lima' }).slice(0, 7);
+      const folderName = `${mes} ${titulo}`;
+      if (await drive.nameTaken(mod.folderId, folderName, vac.id_carpeta_drive)) {
+        throw new DriveError(409, `Ya existe una vacante "${folderName}" en esta sede. Usa otro título.`);
+      }
+      await drive.renameFile(vac.id_carpeta_drive, folderName);
+      sets.push('titulo = ?');
+      params.push(titulo);
+    }
+    out.titulo = titulo;
+  }
+
+  if (body.descripcion !== undefined) {
+    const texto = body.descripcion;
+    if (typeof texto !== 'string' || !texto.trim()) throw new DriveError(400, 'El texto del anuncio no puede quedar vacío.');
+    if (texto.length > MAX_DESCRIPTION) throw new DriveError(400, `El anuncio es demasiado largo (máximo ${MAX_DESCRIPTION} caracteres).`);
+    const descripcion = texto.trim();
+    if (descripcion !== vac.descripcion_txt) {
+      sets.push('descripcion_txt = ?');
+      params.push(descripcion);
+      // Copia en Drive (convocatoria.txt): se reemplaza. Si falla no se pierde nada, la base de datos manda.
+      try {
+        const { items } = await drive.listChildren(vac.id_carpeta_drive);
+        for (const f of items.filter((i) => !i.isFolder && i.name.toLowerCase() === CONVOCATORIA)) await drive.trashFile(f.id);
+        await drive.uploadFile(vac.id_carpeta_drive, CONVOCATORIA, 'text/plain', Readable.from([Buffer.from(descripcion, 'utf8')]));
+      } catch (err) {
+        console.error('No se pudo actualizar convocatoria.txt en Drive:', err.message);
+      }
+    }
+    out.descripcion = descripcion;
+  }
+
+  if (out.titulo === undefined && out.descripcion === undefined && out.estado === undefined) {
+    throw new DriveError(400, 'No hay nada que modificar.');
+  }
+  if (sets.length) await getPool().execute(`UPDATE vacantes SET ${sets.join(', ')} WHERE id = ?`, [...params, vac.id]);
+  res.json(out);
 }));
 
 // ---------- CV ----------
